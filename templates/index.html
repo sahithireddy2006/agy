@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Notes Explorer</title>
+    <!-- Google Fonts: Inter & JetBrains Mono for code -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Main Stylesheet -->
+    <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+    <!-- Background glows for modern aesthetic -->
+    <div class="bg-glow bg-glow-1"></div>
+    <div class="bg-glow bg-glow-2"></div>
+
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo-area">
+                <div class="logo-icon">
+                    <i class="fa-solid fa-database animate-pulse"></i>
+                </div>
+                <div class="logo-text">
+                    <h1>BigQuery</h1>
+                    <p>Release Notes Explorer</p>
+                </div>
+            </div>
+            <div class="header-actions">
+                <button id="btn-refresh" class="btn btn-primary" title="Refresh Release Notes">
+                    <i class="fa-solid fa-rotate-right spinner-icon"></i>
+                    <span>Refresh</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Stats Bar -->
+        <div class="stats-bar shadow-sm">
+            <div class="stat-item">
+                <span class="stat-label">Total Updates</span>
+                <span id="stat-total" class="stat-val">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Latest Date</span>
+                <span id="stat-latest" class="stat-val">-</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Selected Updates</span>
+                <span id="stat-selected" class="stat-val">0</span>
+            </div>
+        </div>
+
+        <!-- Filter & Search Toolbar -->
+        <section class="toolbar-section card">
+            <div class="search-box">
+                <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                <input type="text" id="search-input" placeholder="Search release notes (e.g. Gemini, UDF, Iceberg)...">
+                <button id="btn-clear-search" class="clear-search-btn" style="display: none;" title="Clear search">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="filter-controls">
+                <div class="filter-pills" id="filter-pills">
+                    <button class="filter-pill active" data-filter="all">All</button>
+                    <button class="filter-pill" data-filter="Feature"><span class="indicator feat"></span>Feature</button>
+                    <button class="filter-pill" data-filter="Announcement"><span class="indicator ann"></span>Announcement</button>
+                    <button class="filter-pill" data-filter="Breaking"><span class="indicator break"></span>Breaking</button>
+                    <button class="filter-pill" data-filter="Issue"><span class="indicator issue"></span>Issue</button>
+                    <button class="filter-pill" data-filter="Change"><span class="indicator change"></span>Change</button>
+                </div>
+                <div class="sort-control">
+                    <label for="sort-select"><i class="fa-solid fa-sort"></i> Sort:</label>
+                    <select id="sort-select" class="select-input">
+                        <option value="newest">Newest First</option>
+                        <option value="oldest">Oldest First</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        <!-- Main Feed Grid -->
+        <main class="feed-layout">
+            <!-- Feed Loading State -->
+            <div id="feed-loading" class="feed-state-card">
+                <div class="spinner-container">
+                    <div class="spinner"></div>
+                </div>
+                <h3>Fetching BigQuery Release Notes...</h3>
+                <p>Reading direct from Google Cloud Platform feeds</p>
+            </div>
+
+            <!-- Feed Error State -->
+            <div id="feed-error" class="feed-state-card" style="display: none;">
+                <div class="error-icon">
+                    <i class="fa-solid fa-circle-exclamation"></i>
+                </div>
+                <h3>Unable to Fetch Feed</h3>
+                <p id="error-message">Something went wrong while connecting to the feed server.</p>
+                <button id="btn-retry" class="btn btn-secondary mt-4">
+                    <i class="fa-solid fa-arrows-rotate"></i> Retry
+                </button>
+            </div>
+
+            <!-- Feed Empty State -->
+            <div id="feed-empty" class="feed-state-card" style="display: none;">
+                <div class="empty-icon">
+                    <i class="fa-solid fa-magnifying-glass-minus"></i>
+                </div>
+                <h3>No Release Notes Found</h3>
+                <p>Try modifying your search queries or category filters.</p>
+                <button id="btn-reset-filters" class="btn btn-secondary mt-4">Reset Filters</button>
+            </div>
+
+            <!-- Actual Release Notes Timeline Feed -->
+            <div id="release-feed" class="release-timeline" style="display: none;">
+                <!-- Dynamically populated entries -->
+            </div>
+        </main>
+    </div>
+
+    <!-- Floating Action Drawer for Selection -->
+    <div id="action-drawer" class="action-drawer">
+        <div class="drawer-content">
+            <div class="drawer-text">
+                <span class="drawer-counter" id="drawer-count">0</span>
+                <span>update(s) selected</span>
+            </div>
+            <div class="drawer-buttons">
+                <button id="btn-clear-selection" class="btn btn-ghost text-sm">
+                    Clear Selection
+                </button>
+                <button id="btn-compose-tweet" class="btn btn-accent shadow-accent">
+                    <i class="fa-brands fa-x-twitter"></i>
+                    <span>Draft Tweet</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tweet Composer Modal -->
+    <div id="tweet-modal" class="modal-overlay">
+        <div class="modal-container card">
+            <div class="modal-header">
+                <h2><i class="fa-brands fa-x-twitter"></i> Customize Your Tweet</h2>
+                <button id="btn-close-modal" class="btn-close" title="Close Dialog">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="tweet-composer-card">
+                    <textarea id="tweet-textarea" rows="6" placeholder="What's happening?"></textarea>
+                    
+                    <div class="tweet-composer-footer">
+                        <div class="character-progress">
+                            <svg class="progress-ring" width="36" height="36">
+                                <circle class="progress-ring__circle-bg" stroke="#1e293b" stroke-width="3" fill="transparent" r="14" cx="18" cy="18" />
+                                <circle id="progress-circle" class="progress-ring__circle" stroke="#1da1f2" stroke-width="3" fill="transparent" r="14" cx="18" cy="18" />
+                            </svg>
+                            <span id="char-counter" class="char-counter">0 / 280</span>
+                        </div>
+                        <button id="btn-shorten" class="btn btn-ghost text-xs" title="Shorten description to fit limit">
+                            <i class="fa-solid fa-compress"></i> Auto-Shorten
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="tweet-preview-section">
+                    <h4 class="section-title">Source Reference:</h4>
+                    <div id="tweet-source-preview" class="source-preview-card">
+                        <!-- Loaded automatically -->
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="btn-cancel-tweet" class="btn btn-secondary">Cancel</button>
+                <button id="btn-send-tweet" class="btn btn-accent shadow-accent">
+                    <i class="fa-brands fa-x-twitter"></i>
+                    <span>Post Tweet</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main JavaScript Application -->
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
